@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<title>JEE module tracker</title>
+<meta name="claude:search" content="A checklist dashboard for tracking JEE module exercises in physics, chemistry and maths. Click a cell to mark it complete with doubts solved, complete with doubts left, or not complete, and see completion rates. Add your own chapters and keep a daily work log.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+body{margin:0}
+/* layout: subject tabs, progress bar, chapter x exercise grid */
+:root{--bg:#f5f7fb;--fg:#1b2436;--line:#dce2ee;--acc:#3451b2;--ok:#2e9b5f;--mid:#e6a019;--no:#e4e8f1;--f:Inter,system-ui,sans-serif;--h:"Space Grotesk",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10141f;--fg:#e8ecf6;--line:#2b3347;--acc:#8da2f0;--no:#252d3f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10141f;--fg:#e8ecf6;--line:#2b3347;--acc:#8da2f0;--no:#252d3f;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f);padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:860px;margin:auto}h1{font:600 24px var(--h);margin:0 0 16px}
+nav,.leg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+nav button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;cursor:pointer}
+nav button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+.bar{display:flex;height:10px;background:var(--no);border-radius:5px;overflow:hidden}.bar i:first-child{background:var(--ok)}.bar i+i{background:var(--mid)}
+#sum{margin:8px 0 14px;font-variant-numeric:tabular-nums}
+.leg span{display:flex;gap:6px;align-items:center;font-size:12px}.leg b{width:14px;height:14px;border-radius:3px}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{padding:4px;text-align:center;border-bottom:1px solid var(--line);font-size:12px}
+th:first-child,td:first-child{text-align:left;min-width:120px;text-transform:capitalize;font-size:13px}
+td button{width:38px;height:34px;border:0;border-radius:6px;background:var(--no);color:var(--fg);cursor:pointer;font-size:15px}
+td button[data-s="1"]{background:var(--mid);color:#111}td button[data-s="2"]{background:var(--ok);color:#fff}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+form{display:flex;gap:8px;margin:14px 0}input{flex:1;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit}form button{font:inherit;padding:8px 14px;border:0;border-radius:6px;background:var(--acc);color:var(--bg);cursor:pointer}
+h2{font:600 17px var(--h);margin:28px 0 0}#log{list-style:none;padding:0;margin:0}#log li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}#log b{min-width:92px;font-size:12px;color:var(--acc)}#log span{flex:1;min-width:0;overflow-wrap:anywhere}#log button{border:0;background:none;color:inherit;cursor:pointer;font-size:16px}
+tr.sep td{border-bottom:2px solid var(--acc);color:var(--acc);font:600 11px var(--f);letter-spacing:.08em;text-transform:uppercase;padding-top:12px}
+</style>
+</head>
+<body>
+
+<main><h1>JEE module tracker</h1><nav id="nav"></nav><div id="bar"></div><p id="sum"></p>
+<div class="leg"><span><b style="background:var(--no)"></b>Not complete</span><span><b style="background:var(--mid)"></b>? Complete, doubts left</span><span><b style="background:var(--ok)"></b>✓ Complete, doubts solved</span><span>Click a cell to change it</span></div>
+<div class="w"><table id="t"></table></div>
+<form id="cf"><input id="cn" placeholder="New chapter in this subject" aria-label="New chapter name"><button>Add chapter</button></form>
+<h2>Daily log</h2><form id="lf"><input id="ln" placeholder="What did you work on today?" aria-label="Today's work"><button>Add</button></form><ul id="log"></ul></main>
+<script>
+const D={Physics:["o1 o2 s jm ja","units and dimensions|NLM|kinematics|WPE|COM|rotational|circular motion|elasticity and heat|thermodynamics and KTG|fluid mechanics"],
+Chemistry:["o1 o2 s1 s2 jm ja","mole concept|conc terms|ideal gas|real gas|periodic properties|atomic structure|quantum numbers|chemical bonding|redox reactions|thermo 1|thermo 2|thermo 3|chem equilibrium|ionic equilibrium"],
+Maths:["o1 o2 o3 o4 jm ja gyan","fundamentals|log|trigo|sequence and series|quadratic|binomial theorem|straight line|parabola|ellipse|hyperbola"]};
+let S={},X={},L=[],c="Physics";try{S=JSON.parse(localStorage.jee)||{};X=JSON.parse(localStorage.jeeX)||{};L=JSON.parse(localStorage.jeeL)||[]}catch{}
+const sv=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch{}},ch=s=>D[s][1].split("|").concat(X[s]||[]),esc=s=>s.replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]));
+const $=i=>document.getElementById(i),
+st=s=>{let n=0,a=[0,0,0],[e,h]=D[s];for(const x of ch(s))for(const y of e.split(" "))a[S[s+x+y]||0]++,n++;return[a[2],a[1],n]},
+p=(a,n)=>Math.round(a/n*100);
+function RL(){$("log").innerHTML=L.map((l,i)=>`<li><b>${l.d}</b><span>${esc(l.t)}</span><button data-x="${i}" aria-label="Delete entry">×</button></li>`).join("")||"<li>No entries yet</li>"}
+function R(){RL();$("nav").innerHTML=Object.keys(D).map(s=>{let[a,b,n]=st(s);return`<button data-t="${s}" class="${s==c?"on":""}">${s} ${p(a+b,n)}%</button>`}).join("");
+let[a,b,n]=st(c),[e,h]=D[c];e=e.split(" ");let n11=h.split("|").length,sep=`<tr class="sep"><td colspan="${e.length+2}">Class 12 chapters below</tr>`;
+$("bar").innerHTML=`<div class="bar"><i style="width:${a/n*100}%"></i><i style="width:${b/n*100}%"></i></div>`;
+$("sum").textContent=`${p(a+b,n)}% complete · ${a} solved · ${b} doubts left · ${n-a-b} not complete`;
+$("t").innerHTML=`<tr><th>Chapter${e.map(y=>"<th>"+y.toUpperCase()).join("")}<th>Done</tr>`+ch(c).map((x,i)=>{let d=0,r=e.map(y=>{let k=c+x+y,v=S[k]||0;d+=v>0;return`<td><button data-k="${k}" data-s="${v}" aria-label="${x} ${y}: ${["not complete","doubts left","doubts solved"][v]}">${["","?","✓"][v]}</button>`}).join("");return`${i==n11?sep:""}<tr><td>${x}${r}<td>${p(d,e.length)}%</tr>`}).join("")+(ch(c).length==n11?sep:"")}
+document.onclick=v=>{let b=v.target.closest("button");if(!b)return;let k=b.dataset.k;if(k){S[k]=((S[k]||0)+1)%3;try{localStorage.jee=JSON.stringify(S)}catch{}}else if(b.dataset.t)c=b.dataset.t;else return;R();k&&[...document.querySelectorAll("[data-k]")].find(x=>x.dataset.k==k).focus()};
+$("cf").onsubmit=e=>{e.preventDefault();let i=$("cn"),v=i.value.trim();if(v){(X[c]=X[c]||[]).push(v);sv("jeeX",X);i.value="";R()}};
+$("lf").onsubmit=e=>{e.preventDefault();let i=$("ln"),v=i.value.trim();if(v){L.unshift({d:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short",weekday:"short"}),t:v});sv("jeeL",L);i.value="";R()}};
+$("log").addEventListener("click",e=>{let b=e.target.closest("[data-x]");if(b){L.splice(+b.dataset.x,1);sv("jeeL",L);R()}});
+R();
+</script>
+
+</body>
+</html>
