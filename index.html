@@ -30,21 +30,27 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 form{display:flex;gap:8px;margin:14px 0}input{flex:1;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit}form button{font:inherit;padding:8px 14px;border:0;border-radius:6px;background:var(--acc);color:var(--bg);cursor:pointer}
 h2{font:600 17px var(--h);margin:28px 0 0}#log{list-style:none;padding:0;margin:0}#log li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}#log b{min-width:92px;font-size:12px;color:var(--acc)}#log span{flex:1;min-width:0;overflow-wrap:anywhere}#log button{border:0;background:none;color:inherit;cursor:pointer;font-size:16px}
 tr.sep td{border-bottom:2px solid var(--acc);color:var(--acc);font:600 11px var(--f);letter-spacing:.08em;text-transform:uppercase;padding-top:12px}
+#auth{display:flex;gap:10px;align-items:center;margin:-6px 0 14px;font-size:12px}#auth button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
 
-<main><h1>JEE module tracker</h1><nav id="nav"></nav><div id="bar"></div><p id="sum"></p>
+<main><h1>JEE module tracker</h1><div id="auth"><button id="ab">Sign in with Google to sync</button><span id="sm">Not synced</span></div><nav id="nav"></nav><div id="bar"></div><p id="sum"></p>
 <div class="leg"><span><b style="background:var(--no)"></b>Not complete</span><span><b style="background:var(--mid)"></b>? Complete, doubts left</span><span><b style="background:var(--ok)"></b>✓ Complete, doubts solved</span><span>Click a cell to change it</span></div>
 <div class="w"><table id="t"></table></div>
 <form id="cf"><input id="cn" placeholder="New chapter in this subject" aria-label="New chapter name"><button>Add chapter</button></form>
 <h2>Daily log</h2><form id="lf"><input id="ln" placeholder="What did you work on today?" aria-label="Today's work"><button>Add</button></form><ul id="log"></ul></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+const FB={apiKey:"AIzaSyAqPjGwOcUqVvYhqZqCyMsELDmyEq2wPVY",authDomain:"jee-tracker-ac0d0.firebaseapp.com",projectId:"jee-tracker-ac0d0",appId:"1:864139369071:web:25b2262f4d346767774b9a"};
 const D={Physics:["o1 o2 s jm ja","units and dimensions|NLM|kinematics|WPE|COM|rotational|circular motion|elasticity and heat|thermodynamics and KTG|fluid mechanics"],
 Chemistry:["o1 o2 s1 s2 jm ja","mole concept|conc terms|ideal gas|real gas|periodic properties|atomic structure|quantum numbers|chemical bonding|redox reactions|thermo 1|thermo 2|thermo 3|chem equilibrium|ionic equilibrium"],
 Maths:["o1 o2 o3 o4 jm ja gyan","fundamentals|log|trigo|sequence and series|quadratic|binomial theorem|straight line|parabola|ellipse|hyperbola"]};
 let S={},X={},L=[],c="Physics";try{S=JSON.parse(localStorage.jee)||{};X=JSON.parse(localStorage.jeeX)||{};L=JSON.parse(localStorage.jeeL)||[]}catch{}
-const sv=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch{}},ch=s=>D[s][1].split("|").concat(X[s]||[]),esc=s=>s.replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]));
+let U=null,DB=null,tm;
+const sv=(k,v)=>{try{localStorage[k]=JSON.stringify(v);localStorage.jeeT=Date.now()}catch{}push()},ch=s=>D[s][1].split("|").concat(X[s]||[]),esc=s=>s.replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]));
 const $=i=>document.getElementById(i),
 st=s=>{let n=0,a=[0,0,0],[e,h]=D[s];for(const x of ch(s))for(const y of e.split(" "))a[S[s+x+y]||0]++,n++;return[a[2],a[1],n]},
 p=(a,n)=>Math.round(a/n*100);
@@ -54,10 +60,17 @@ let[a,b,n]=st(c),[e,h]=D[c];e=e.split(" ");let n11=h.split("|").length,sep=`<tr 
 $("bar").innerHTML=`<div class="bar"><i style="width:${a/n*100}%"></i><i style="width:${b/n*100}%"></i></div>`;
 $("sum").textContent=`${p(a+b,n)}% complete · ${a} solved · ${b} doubts left · ${n-a-b} not complete`;
 $("t").innerHTML=`<tr><th>Chapter${e.map(y=>"<th>"+y.toUpperCase()).join("")}<th>Done</tr>`+ch(c).map((x,i)=>{let d=0,r=e.map(y=>{let k=c+x+y,v=S[k]||0;d+=v>0;return`<td><button data-k="${k}" data-s="${v}" aria-label="${x} ${y}: ${["not complete","doubts left","doubts solved"][v]}">${["","?","✓"][v]}</button>`}).join("");return`${i==n11?sep:""}<tr><td>${x}${r}<td>${p(d,e.length)}%</tr>`}).join("")+(ch(c).length==n11?sep:"")}
-document.onclick=v=>{let b=v.target.closest("button");if(!b)return;let k=b.dataset.k;if(k){S[k]=((S[k]||0)+1)%3;try{localStorage.jee=JSON.stringify(S)}catch{}}else if(b.dataset.t)c=b.dataset.t;else return;R();k&&[...document.querySelectorAll("[data-k]")].find(x=>x.dataset.k==k).focus()};
+document.onclick=v=>{let b=v.target.closest("button");if(!b)return;let k=b.dataset.k;if(k){S[k]=((S[k]||0)+1)%3;sv("jee",S)}else if(b.dataset.t)c=b.dataset.t;else return;R();k&&[...document.querySelectorAll("[data-k]")].find(x=>x.dataset.k==k).focus()};
 $("cf").onsubmit=e=>{e.preventDefault();let i=$("cn"),v=i.value.trim();if(v){(X[c]=X[c]||[]).push(v);sv("jeeX",X);i.value="";R()}};
 $("lf").onsubmit=e=>{e.preventDefault();let i=$("ln"),v=i.value.trim();if(v){L.unshift({d:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short",weekday:"short"}),t:v});sv("jeeL",L);i.value="";R()}};
 $("log").addEventListener("click",e=>{let b=e.target.closest("[data-x]");if(b){L.splice(+b.dataset.x,1);sv("jeeL",L);R()}});
+const msg=t=>$("sm").textContent=t;
+function push(){if(!U)return;clearTimeout(tm);tm=setTimeout(()=>DB.doc("users/"+U.uid).set({S,X,L,t:+localStorage.jeeT||Date.now()}).then(()=>msg("Synced")).catch(()=>msg("Sync failed")),600)}
+async function pull(){if(!U)return;try{const d=await DB.doc("users/"+U.uid).get(),lt=+localStorage.jeeT||0;if(d.exists&&d.data().t>lt){const v=d.data();S=v.S||{};X=v.X||{};L=v.L||[];try{localStorage.jee=JSON.stringify(S);localStorage.jeeX=JSON.stringify(X);localStorage.jeeL=JSON.stringify(L);localStorage.jeeT=v.t}catch{}R();msg("Synced")}else push()}catch{msg("Sync failed")}}
+if(!FB.apiKey.startsWith("PASTE")){firebase.initializeApp(FB);DB=firebase.firestore();const A=firebase.auth();
+A.onAuthStateChanged(u=>{U=u;$("ab").textContent=u?"Sign out":"Sign in with Google to sync";msg(u?"Syncing...":"Not synced");if(u)pull()});
+$("ab").onclick=()=>U?A.signOut():A.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(()=>msg("Sign-in failed"));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()})}else $("auth").hidden=true;
 R();
 </script>
 
