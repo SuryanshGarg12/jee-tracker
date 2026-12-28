@@ -31,11 +31,12 @@ form{display:flex;gap:8px;margin:14px 0}input{flex:1;min-width:0;font:inherit;pa
 h2{font:600 17px var(--h);margin:28px 0 0}#log{list-style:none;padding:0;margin:0}#log li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}#log b{min-width:92px;font-size:12px;color:var(--acc)}#log span{flex:1;min-width:0;overflow-wrap:anywhere}#log button{border:0;background:none;color:inherit;cursor:pointer;font-size:16px}
 tr.sep td{border-bottom:2px solid var(--acc);color:var(--acc);font:600 11px var(--f);letter-spacing:.08em;text-transform:uppercase;padding-top:12px}
 #auth{display:flex;gap:10px;align-items:center;margin:-6px 0 14px;font-size:12px}#auth button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;cursor:pointer}
+[hidden]{display:none!important}#ef{margin:-6px 0 14px}
 </style>
 </head>
 <body>
 
-<main><h1>JEE module tracker</h1><div id="auth"><button id="ab">Sign in with Google to sync</button><span id="sm">Not synced</span></div><nav id="nav"></nav><div id="bar"></div><p id="sum"></p>
+<main><h1>JEE module tracker</h1><div id="auth"><button id="ab">Sign in with Google to sync</button><span id="sm">Not synced</span></div><form id="ef"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><button>Sign in</button></form><nav id="nav"></nav><div id="bar"></div><p id="sum"></p>
 <div class="leg"><span><b style="background:var(--no)"></b>Not complete</span><span><b style="background:var(--mid)"></b>? Complete, doubts left</span><span><b style="background:var(--ok)"></b>✓ Complete, doubts solved</span><span>Click a cell to change it</span></div>
 <div class="w"><table id="t"></table></div>
 <form id="cf"><input id="cn" placeholder="New chapter in this subject" aria-label="New chapter name"><button>Add chapter</button></form>
@@ -68,9 +69,10 @@ const msg=t=>$("sm").textContent=t;
 function push(){if(!U)return;clearTimeout(tm);tm=setTimeout(()=>DB.doc("users/"+U.uid).set({S,X,L,t:+localStorage.jeeT||Date.now()}).then(()=>msg("Synced")).catch(()=>msg("Sync failed")),600)}
 async function pull(){if(!U)return;try{const d=await DB.doc("users/"+U.uid).get(),lt=+localStorage.jeeT||0;if(d.exists&&d.data().t>lt){const v=d.data();S=v.S||{};X=v.X||{};L=v.L||[];try{localStorage.jee=JSON.stringify(S);localStorage.jeeX=JSON.stringify(X);localStorage.jeeL=JSON.stringify(L);localStorage.jeeT=v.t}catch{}R();msg("Synced")}else push()}catch{msg("Sync failed")}}
 if(!FB.apiKey.startsWith("PASTE")){firebase.initializeApp(FB);DB=firebase.firestore();const A=firebase.auth();
-A.onAuthStateChanged(u=>{U=u;$("ab").textContent=u?"Sign out":"Sign in with Google to sync";msg(u?"Syncing...":"Not synced");if(u)pull()});
+A.onAuthStateChanged(u=>{U=u;$("ef").hidden=!!u;$("ab").textContent=u?"Sign out":"Sign in with Google to sync";msg(u?"Syncing...":"Not synced");if(u)pull()});
+$("ef").onsubmit=e=>{e.preventDefault();A.signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(()=>msg("Wrong email or password"))};
 $("ab").onclick=()=>U?A.signOut():A.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(()=>msg("Sign-in failed"));
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()})}else $("auth").hidden=true;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()})}else{$("auth").hidden=true;$("ef").hidden=true}
 R();
 </script>
 
